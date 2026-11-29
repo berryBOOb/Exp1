@@ -203,14 +203,33 @@
       margin-top: 10px;
     }
     @media (max-width: 600px) {
-      body { padding: 12px 6px; }
-      .container { padding: 12px; border-radius: 10px; }
-      #kraepelin-board.card { padding: 10px 8px; }
+      body { padding: 12px 8px; }
+      .container { padding: 14px; border-radius: 10px; }
+      #kraepelin-board.card { padding: 12px 10px; }
       .timer-bar { padding: 10px 12px; font-size: 14px; }
       .timer-value { font-size: 18px; }
-      .digits-row, .inputs-row { gap: 2px; }
-      .digit-cell { height: 32px; font-size: 14px; font-weight: 600; border-radius: 4px; }
-      .kraepelin-input { height: 32px; line-height: 30px; font-size: 14px; font-weight: 600; border-radius: 4px; }
+      .digits-row {
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        gap: 2px;
+      }
+      .digit-cell {
+        height: 34px;
+        font-size: 15px;
+        font-weight: 700;
+        border-radius: 5px;
+      }
+      .inputs-row {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .kraepelin-input {
+        height: 42px;
+        line-height: 40px;
+        font-size: 16px;
+        font-weight: 700;
+        border-radius: 6px;
+      }
     }
   </style>
 </head>
