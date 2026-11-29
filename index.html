@@ -150,10 +150,13 @@
     }
     .digit-cell {
       min-width: 0;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
       font-size: 18px;
       font-weight: 700;
-      padding: 8px 0;
+      line-height: 1;
       background: #eef2ff;
       border-radius: 6px;
     }
@@ -166,10 +169,12 @@
     .kraepelin-input {
       min-width: 0;
       width: 100%;
+      height: 38px;
+      padding: 0;
+      line-height: 36px;
       text-align: center;
       font-size: 16px;
       font-weight: 700;
-      padding: 8px 0;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       background: #fff;
@@ -198,13 +203,14 @@
       margin-top: 10px;
     }
     @media (max-width: 600px) {
-      body { padding: 12px 8px; }
-      .container { padding: 16px; border-radius: 10px; }
+      body { padding: 12px 6px; }
+      .container { padding: 12px; border-radius: 10px; }
+      #kraepelin-board.card { padding: 10px 8px; }
       .timer-bar { padding: 10px 12px; font-size: 14px; }
       .timer-value { font-size: 18px; }
       .digits-row, .inputs-row { gap: 2px; }
-      .digit-cell { font-size: 14px; padding: 6px 0; border-radius: 4px; }
-      .kraepelin-input { font-size: 14px; padding: 6px 0; border-radius: 4px; }
+      .digit-cell { height: 32px; font-size: 14px; font-weight: 600; border-radius: 4px; }
+      .kraepelin-input { height: 32px; line-height: 30px; font-size: 14px; font-weight: 600; border-radius: 4px; }
     }
   </style>
 </head>
