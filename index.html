@@ -304,4 +304,518 @@
         </p>
       </div>
 
-      <div id="exp-difficulty-box" class="difficulty-warning
+      <div id="exp-difficulty-box" class="difficulty-warning" style="display:none;">
+        <h3 id="difficulty-heading"></h3>
+        <p id="difficulty-description" style="margin-bottom:12px;"></p>
+        <label class="checkbox-row" style="margin-top:0;">
+          <input id="difficulty-ack-checkbox" type="checkbox" />
+          <span id="difficulty-ack-label"></span>
+        </label>
+      </div>
+
+      <div id="error-3" class="error"></div>
+      <button id="btn-start-kraepelin">Перейти к тестированию</button>
+    </div>
+
+    <!-- СТРАНИЦА 4: Счёт по Крепелину с таймером на 3 минуты -->
+    <div id="screen-4" class="screen">
+      <div class="step-indicator">Страница 4 из 4 · Выполнение теста</div>
+
+      <div class="timer-bar">
+        <span id="kraepelin-row-label">Строка 1</span>
+        <div>Оставшееся время: <span id="timer-display" class="timer-value">03:00</span></div>
+      </div>
+
+      <div id="kraepelin-board" class="card"></div>
+      <div id="error-4" class="error"></div>
+      <button id="btn-next-kraepelin-row">Следующая строка</button>
+    </div>
+
+    <!-- ФИНАЛЬНЫЙ ЭКРАН -->
+    <div id="screen-done" class="screen">
+      <h2>Тестирование завершено</h2>
+      <p id="submit-status">Сохраняем результаты...</p>
+      <button id="btn-download-csv" class="secondary">Скачать резервную копию (CSV)</button>
+    </div>
+
+  </div>
+
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9F1XpoaVL8xzXnj7H8gNZPPURhdqfmF8hHpvILhd_d0MxCrEu4O7upjCTvan4BnHl/exec";
+    const TEST_DURATION_SECONDS = 180;
+    const PAIRS_PER_ROW = 10;
+
+    const PSM25_ITEMS = [
+      "Я напряжен(а) и взволнован(а) (взвинчен)",
+      "У меня ком в горле, и (или) я ощущаю сухость во рту",
+      "Я перегружен(а) работой. Мне совсем не хватает времени.",
+      "Я проглатываю пищу или забываю поесть.",
+      "После работы я не могу отключиться от мыслей о незавершенных делах, проблемах, планах; я «застреваю» на переживаниях рабочих ситуаций и нерешенных вопросов, обдумываю свои идеи снова и снова.",
+      "Я чувствую себя одиноким (ой), изолированным (ой) и непонятым (ой).",
+      "Я страдаю от физического недомогания; у меня болит голова, напряжены мышцы шеи, боли в спине, спазмы в желудке.",
+      "Я поглощен(а) мрачными мыслями, измучен(а) тревожными состояниями.",
+      "Меня внезапно бросает то в жар, то в холод.",
+      "Я забываю о встречах или делах, которые должен (а) сделать или решить.",
+      "Я легко могу заплакать.",
+      "Я чувствую себя уставшим человеком.",
+      "В трудной ситуации я крепко стискиваю зубы (или сжимаю кулаки).",
+      "Я не спокоен / не спокойна.",
+      "Мне тяжело дышать, и (или) у меня внезапно перехватывает дыхание.",
+      "Я имею проблемы с пищеварением и с кишечником (боли, колики, расстройства или запоры).",
+      "Я взволнован(а), обеспокоен(а) или смущен(а).",
+      "Я легко пугаюсь; шум или шорох заставляет меня вздрагивать.",
+      "Мне необходимо более чем полчаса для того, чтобы заснуть.",
+      "Я сбит(а) с толку; мои мысли спутаны; мне не хватает сосредоточенности, и я не могу сконцентрировать внимание.",
+      "У меня усталый вид; мешки или круги под глазами.",
+      "Я чувствую тяжесть на своих плечах.",
+      "Я встревожен(а). Мне необходимо постоянно двигаться; я не могу устоять на одном месте.",
+      "Мне трудно контролировать свои поступки, эмоции, настроение или жесты.",
+      "Я чувствую напряженность."
+    ];
+
+    const DIFFICULTY_INFO = {
+      easy: {
+        title: "Предупреждение: ПРОСТОЙ уровень сложности",
+        description: "Вы будете проходить тест ПРОСТОГО уровня сложности. Задания подобраны так, чтобы их решение не вызывало особых затруднений.",
+        ackLabel: "Я подтверждаю, что осведомлён(а), что буду проходить тест ПРОСТОГО уровня сложности."
+      },
+      hard: {
+        title: "Предупреждение: СЛОЖНЫЙ уровень сложности",
+        description: "Вы будете проходить тест СЛОЖНОГО уровня сложности. Задания требуют повышенной концентрации внимания и умственного напряжения.",
+        ackLabel: "Я подтверждаю, что осведомлён(а), что буду проходить тест СЛОЖНОГО уровня сложности."
+      }
+    };
+
+    const state = {
+      fullName: "",
+      gender: "",
+      age: null,
+      consentGiven: false,
+      group: "control",
+      difficultyAcknowledged: false,
+      psm25Answers: {},
+      psm25Total: 0,
+      psm25Level: "",
+      tabSwitches: 0,
+      testStartedAtMs: null,
+      remainingSeconds: TEST_DURATION_SECONDS,
+      timerIntervalId: null,
+      currentRow: null,
+      currentRowStartMs: null,
+      completedRows: [],
+      isFinished: false
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && document.getElementById("screen-4").classList.contains("active")) {
+        state.tabSwitches += 1;
+      }
+    });
+
+    function showScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      document.getElementById(screenId).classList.add("active");
+      window.scrollTo(0, 0);
+    }
+
+    function renderPsm25() {
+      const tbody = document.getElementById("psm25-tbody");
+      tbody.innerHTML = "";
+
+      PSM25_ITEMS.forEach((text, index) => {
+        const qNum = index + 1;
+        const tr = document.createElement("tr");
+
+        const textTd = document.createElement("td");
+        textTd.className = "item-col";
+        textTd.textContent = `${qNum}. ${text}`;
+        tr.appendChild(textTd);
+
+        for (let val = 1; val <= 8; val++) {
+          const td = document.createElement("td");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = `psm_${qNum}`;
+          radio.value = String(val);
+          radio.setAttribute("aria-label", `Вопрос ${qNum}, оценка ${val}`);
+          td.appendChild(radio);
+          tr.appendChild(td);
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function interpretPsm25Score(total) {
+      if (total > 155) return "high (>155)";
+      if (total >= 100) return "medium (100-155)";
+      return "low (<100)";
+    }
+
+    async function fetchGroup() {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith("ВСТАВЬТЕ_")) {
+        const demo = ["easy", "hard", "control"];
+        return demo[Math.floor(Math.random() * demo.length)];
+      }
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, { method: "GET" });
+        const json = await res.json();
+        if (json && json.group) return json.group;
+      } catch (e) {
+        console.warn("Ошибка получения группы, выбрана контрольная:", e);
+      }
+      return "control";
+    }
+
+    async function setupScreen3() {
+      showScreen("screen-3");
+      const diffBox = document.getElementById("exp-difficulty-box");
+      diffBox.style.display = "none";
+      document.getElementById("difficulty-ack-checkbox").checked = false;
+
+      const group = await fetchGroup();
+      state.group = group;
+
+      if (group === "easy" || group === "hard") {
+        const info = DIFFICULTY_INFO[group];
+        document.getElementById("difficulty-heading").textContent = info.title;
+        document.getElementById("difficulty-description").textContent = info.description;
+        document.getElementById("difficulty-ack-label").textContent = info.ackLabel;
+        diffBox.style.display = "block";
+      }
+    }
+
+    function createRandomRow(rowNumber) {
+      const digits = [];
+      for (let i = 0; i < PAIRS_PER_ROW + 1; i++) {
+        digits.push(Math.floor(Math.random() * 9) + 1);
+      }
+      const expected = [];
+      for (let i = 0; i < PAIRS_PER_ROW; i++) {
+        expected.push((digits[i] + digits[i + 1]) % 10);
+      }
+      return { rowNumber, digits, expected };
+    }
+
+    function renderKraepelinRow(rowObj) {
+      document.getElementById("kraepelin-row-label").textContent = `Строка ${rowObj.rowNumber}`;
+      document.getElementById("error-4").textContent = "";
+
+      const board = document.getElementById("kraepelin-board");
+      board.innerHTML = "";
+
+      const digitsDiv = document.createElement("div");
+      digitsDiv.className = "digits-row";
+      rowObj.digits.forEach((d) => {
+        const cell = document.createElement("div");
+        cell.className = "digit-cell";
+        cell.textContent = String(d);
+        digitsDiv.appendChild(cell);
+      });
+      board.appendChild(digitsDiv);
+
+      const inputsDiv = document.createElement("div");
+      inputsDiv.className = "inputs-row";
+
+      for (let i = 0; i < PAIRS_PER_ROW; i++) {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.inputMode = "numeric";
+        inp.maxLength = 1;
+        inp.dataset.idx = String(i);
+        inp.className = "kraepelin-input";
+
+        inp.addEventListener("input", () => {
+          inp.value = inp.value.replace(/[^0-9]/g, "");
+          if (inp.value.length === 1 && i + 1 < PAIRS_PER_ROW) {
+            const next = inputsDiv.querySelector(`input[data-idx="${i + 1}"]`);
+            if (next) next.focus();
+          }
+        });
+
+        inputsDiv.appendChild(inp);
+      }
+
+      board.appendChild(inputsDiv);
+      state.currentRow = rowObj;
+      state.currentRowStartMs = performance.now();
+
+      const firstInput = inputsDiv.querySelector("input");
+      if (firstInput) firstInput.focus();
+    }
+
+    function recordCurrentRow(requireAllFilled) {
+      if (!state.currentRow) return { ok: true };
+
+      const inputs = Array.from(document.querySelectorAll(".kraepelin-input"));
+      const answers = inputs.map((el) => (el.value.trim() === "" ? null : Number(el.value.trim())));
+
+      if (requireAllFilled && answers.some((v) => v === null)) {
+        return { ok: false, message: "Заполните все поля в строке перед переходом дальше." };
+      }
+
+      const endMs = performance.now();
+      const durationMs = Math.round((endMs - state.currentRowStartMs) * 10) / 10;
+
+      let correct = 0;
+      let errors = 0;
+      answers.forEach((ans, idx) => {
+        if (ans !== null) {
+          if (ans === state.currentRow.expected[idx]) correct += 1;
+          else errors += 1;
+        }
+      });
+
+      state.completedRows.push({
+        rowNumber: state.currentRow.rowNumber,
+        digits: state.currentRow.digits,
+        expected: state.currentRow.expected,
+        userAnswers: answers,
+        correctCount: correct,
+        errorCount: errors,
+        durationMs
+      });
+
+      return { ok: true };
+    }
+
+    function formatTime(totalSec) {
+      const safeSec = Math.max(0, totalSec);
+      const mins = Math.floor(safeSec / 60);
+      const secs = safeSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function startThreeMinuteTimer() {
+      state.remainingSeconds = TEST_DURATION_SECONDS;
+      state.testStartedAtMs = performance.now();
+      document.getElementById("timer-display").textContent = formatTime(state.remainingSeconds);
+
+      if (state.timerIntervalId) {
+        clearInterval(state.timerIntervalId);
+      }
+
+      state.timerIntervalId = setInterval(() => {
+        state.remainingSeconds -= 1;
+        document.getElementById("timer-display").textContent = formatTime(state.remainingSeconds);
+
+        if (state.remainingSeconds <= 0) {
+          finishKraepelinTest();
+        }
+      }, 1000);
+    }
+
+    function finishKraepelinTest() {
+      if (state.isFinished) return;
+      state.isFinished = true;
+
+      if (state.timerIntervalId) {
+        clearInterval(state.timerIntervalId);
+        state.timerIntervalId = null;
+      }
+
+      recordCurrentRow(false);
+      submitAllResults();
+    }
+
+    function buildSummaryPayload() {
+      const elapsedMs = state.testStartedAtMs
+        ? Math.round((performance.now() - state.testStartedAtMs) * 10) / 10
+        : TEST_DURATION_SECONDS * 1000;
+
+      const totalCorrect = state.completedRows.reduce((s, r) => s + r.correctCount, 0);
+      const totalErrors = state.completedRows.reduce((s, r) => s + r.errorCount, 0);
+
+      return {
+        fullName: state.fullName,
+        gender: state.gender,
+        age: state.age,
+        consentGiven: state.consentGiven,
+        group: state.group,
+        difficultyAcknowledged: state.difficultyAcknowledged,
+        psm25Total: state.psm25Total,
+        psm25Level: state.psm25Level,
+        psm25Answers: state.psm25Answers,
+        tabSwitches: state.tabSwitches,
+        kraepelin: {
+          elapsedMs,
+          completedRowsCount: state.completedRows.length,
+          totalCorrect,
+          totalErrors,
+          rows: state.completedRows
+        }
+      };
+    }
+
+    function downloadCsv() {
+      const payload = buildSummaryPayload();
+      const headers = [
+        "full_name",
+        "gender",
+        "age",
+        "consent_given",
+        "group",
+        "difficulty_acknowledged",
+        "psm25_total",
+        "psm25_level",
+        "kraepelin_elapsed_ms",
+        "kraepelin_completed_rows",
+        "kraepelin_total_correct",
+        "kraepelin_total_errors",
+        "tab_switches",
+        "psm25_answers_json",
+        "kraepelin_rows_json"
+      ];
+      const values = [
+        payload.fullName,
+        payload.gender,
+        payload.age,
+        payload.consentGiven,
+        payload.group,
+        payload.difficultyAcknowledged,
+        payload.psm25Total,
+        payload.psm25Level,
+        payload.kraepelin.elapsedMs,
+        payload.kraepelin.completedRowsCount,
+        payload.kraepelin.totalCorrect,
+        payload.kraepelin.totalErrors,
+        payload.tabSwitches,
+        JSON.stringify(payload.psm25Answers),
+        JSON.stringify(payload.kraepelin.rows)
+      ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
+
+      const csv = headers.join(",") + "\n" + values.join(",");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `result_${(payload.fullName || "participant").replace(/\s+/g, "_")}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function submitAllResults() {
+      showScreen("screen-done");
+      const payload = buildSummaryPayload();
+
+      try {
+        localStorage.setItem("kraepelin_experiment_result", JSON.stringify(payload));
+      } catch (e) {}
+
+      const statusEl = document.getElementById("submit-status");
+
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith("ВСТАВЬТЕ_")) {
+        statusEl.textContent = "Время вышло (3 минуты). Ссылка Google Apps Script ещё не подставлена — скачайте CSV-файл ниже.";
+        return;
+      }
+
+      try {
+        await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        statusEl.textContent = "Время вышло. Ваши ответы и результаты тестирования успешно сохранены.";
+      } catch (err) {
+        statusEl.textContent = "Не удалось отправить данные автоматически из-за сбоя сети. Скачайте CSV-файл ниже и отправьте его исследователю.";
+      }
+    }
+
+    document.getElementById("btn-step-1").addEventListener("click", () => {
+      const fullName = document.getElementById("full-name").value.trim();
+      const gender = document.getElementById("gender").value;
+      const ageRaw = document.getElementById("age").value.trim();
+      const age = Number(ageRaw);
+      const consent = document.getElementById("consent-checkbox").checked;
+      const errEl = document.getElementById("error-1");
+
+      if (!fullName) {
+        errEl.textContent = "Пожалуйста, укажите ФИО.";
+        return;
+      }
+      if (!gender) {
+        errEl.textContent = "Пожалуйста, выберите пол.";
+        return;
+      }
+      if (!ageRaw || isNaN(age) || age < 14 || age > 100) {
+        errEl.textContent = "Пожалуйста, укажите корректный возраст.";
+        return;
+      }
+      if (!consent) {
+        errEl.textContent = "Для продолжения необходимо согласие на обработку персональных данных.";
+        return;
+      }
+
+      errEl.textContent = "";
+      state.fullName = fullName;
+      state.gender = gender;
+      state.age = age;
+      state.consentGiven = true;
+
+      renderPsm25();
+      showScreen("screen-2");
+    });
+
+    document.getElementById("btn-step-2").addEventListener("click", () => {
+      const errEl = document.getElementById("error-2");
+      const answers = {};
+      let sum = 0;
+
+      for (let i = 1; i <= PSM25_ITEMS.length; i++) {
+        const checked = document.querySelector(`input[name="psm_${i}"]:checked`);
+        if (!checked) {
+          errEl.textContent = `Пожалуйста, ответьте на все утверждения шкалы PSM-25 (не отмечен пункт №${i}).`;
+          return;
+        }
+        const val = Number(checked.value);
+        answers[`q${i}`] = val;
+        sum += val;
+      }
+
+      errEl.textContent = "";
+      state.psm25Answers = answers;
+      state.psm25Total = sum;
+      state.psm25Level = interpretPsm25Score(sum);
+
+      setupScreen3();
+    });
+
+    document.getElementById("btn-start-kraepelin").addEventListener("click", () => {
+      const errEl = document.getElementById("error-3");
+
+      if (state.group === "easy" || state.group === "hard") {
+        const ack = document.getElementById("difficulty-ack-checkbox").checked;
+        if (!ack) {
+          errEl.textContent = "Пожалуйста, поставьте галочку, подтверждающую, что вы осведомлены об уровне сложности теста.";
+          return;
+        }
+        state.difficultyAcknowledged = true;
+      } else {
+        state.difficultyAcknowledged = false;
+      }
+
+      errEl.textContent = "";
+      state.completedRows = [];
+      state.isFinished = false;
+
+      showScreen("screen-4");
+      renderKraepelinRow(createRandomRow(1));
+      startThreeMinuteTimer();
+    });
+
+    document.getElementById("btn-next-kraepelin-row").addEventListener("click", () => {
+      if (state.isFinished) return;
+      const check = recordCurrentRow(true);
+      if (!check.ok) {
+        document.getElementById("error-4").textContent = check.message;
+        return;
+      }
+      const nextRowNumber = state.completedRows.length + 1;
+      renderKraepelinRow(createRandomRow(nextRowNumber));
+    });
+
+    document.getElementById("btn-download-csv").addEventListener("click", downloadCsv);
+  </script>
+</body>
+</html>
